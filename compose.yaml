@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:latest
+    image: postgres:17-alpine
     restart: always
     container_name: postgres_container
     environment:
@@ -39,8 +39,8 @@ services:
       - --reserve-memory=0M
       - --node-id=0
       - --check=false
-      - --kafka-addr=0.0.0.0:9092
-      - --advertise-kafka-addr=localhost:9092
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://kafka:9092,external://localhost:19092
     restart: unless-stopped
 
   mongodb:
