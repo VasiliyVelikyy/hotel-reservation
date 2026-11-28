@@ -5,8 +5,8 @@ services:
     container_name: postgres_container
     environment:
       POSTGRES_USER: vasiliy
-      POSTGRES_PASSWORD: moskalev
-      POSTGRES_DB: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: moskalev_dev
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "5432:5432"
@@ -29,7 +29,7 @@ services:
     ports:
       - "9092:9092"
     volumes:
-      - redpanda_data:/var/lib/redpanda/data # Сохраняем данные между перезапусками
+      - redpanda_data:/var/lib/redpanda/data
     command:
       - redpanda
       - start
@@ -54,6 +54,21 @@ services:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
     restart: unless-stopped
+
+  app:
+    image: prorol787/hotel-reservation:${APP_VERSION}
+    container_name: hotel-reservation
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - kafka
+      - mongodb
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_PASSWORD: ${DB_PASSWORD}
+      MONGO_PASSWORD: ${MONGO_PASSWORD}
+    ports:
+      - "8090:8090"
 
 volumes:
   redpanda_data:
