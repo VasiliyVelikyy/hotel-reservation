@@ -106,3 +106,4 @@ jobs:
       - name: Push Docker image
         if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
         run: docker push $DOCKER_IMAGE:$APP_VERSION
+
