@@ -70,3 +70,24 @@ jobs:
           name: jacoco-report
           path: build/reports/jacoco/test/
           if-no-files-found: ignore
+
+
+      - name: Extract version from JAR
+        run: |
+          JAR_FILE=$(ls build/libs/hotel-reservation-*.jar | grep -v sources | head -n 1)
+          VERSION=$(basename "$JAR_FILE" .jar | sed 's/^hotel-reservation-//')
+          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Detected version: $VERSION"
+
+      - name: Build Docker image
+        run: |
+          docker build -t hotel-reservation:${{ env.APP_VERSION }} .
+
+      - name: Run Docker Scout CVE scan
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: hotel-reservation:${{ env.APP_VERSION }}
+          only-severities: critical,high
+          exit-code: true
+          sarif-file: scout-report.sarif
