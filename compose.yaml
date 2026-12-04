@@ -2,7 +2,6 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: always
-    container_name: postgres_container
     environment:
       POSTGRES_USER: vasiliy
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -12,9 +11,13 @@ services:
       - "5432:5432"
     volumes:
       - ./pgdata:/var/lib/postgresql/data/pgdata
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U vasiliy -d moskalev_dev" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   pgadmin:
-    container_name: pgadmin
     restart: always
     image: dpage/pgadmin4:latest
     environment:
@@ -25,7 +28,6 @@ services:
 
   kafka:
     image: redpandadata/redpanda:v24.2.10
-    container_name: kafka
     ports:
       - "9092:9092"
     volumes:
@@ -42,10 +44,15 @@ services:
       - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
       - --advertise-kafka-addr=internal://kafka:9092,external://localhost:19092
     restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   mongodb:
     image: mongo:7-jammy
-    container_name: demo-mongodb
     ports:
       - "27017:27017"
     volumes:
@@ -54,21 +61,50 @@ services:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
     restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   app:
     image: prorol787/hotel-reservation:${APP_VERSION}
-    container_name: hotel-reservation
+
+#    или собрать из докер файла
+#    build:
+#      context: .
+#      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
-      - postgres
-      - kafka
-      - mongodb
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      schema-init:
+        condition: service_completed_successfully   # <-- ждём завершения init
     environment:
       SPRING_PROFILES_ACTIVE: docker
       DB_PASSWORD: ${DB_PASSWORD}
       MONGO_PASSWORD: ${MONGO_PASSWORD}
     ports:
       - "8090:8090"
+
+
+  schema-init:
+    image: postgres:17-alpine
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    command: >
+      psql -h postgres -U vasiliy -d moskalev_dev
+      -c "CREATE SCHEMA IF NOT EXISTS hotel_reservation;"
+    # Если нужно, чтобы схема создавалась строго один раз и не мешала:
+    # profiles: ["init"]  # раскомментируйте, если не хотите запускать при каждом u
 
 volumes:
   redpanda_data:
