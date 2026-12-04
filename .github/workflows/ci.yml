@@ -13,6 +13,8 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    env:
+      DOCKER_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/hotel-reservation
 
     steps:
       - name: Checkout code
@@ -83,7 +85,7 @@ jobs:
 
       - name: Build Docker image
         run: |
-          docker build -t hotel-reservation:$APP_VERSION .
+          docker build -t $DOCKER_IMAGE:$APP_VERSION .
 
 
       - name: Login to Docker Hub
@@ -96,7 +98,11 @@ jobs:
         uses: docker/scout-action@v1
         with:
           command: cves
-          image: hotel-reservation:${{ steps.version.outputs.app_version }}
+          image: ${{ env.DOCKER_IMAGE }}:${{ steps.version.outputs.app_version }}
           only-severities: critical,high
           exit-code: true
           sarif-file: scout-report.sarif
+
+      - name: Push Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+        run: docker push $DOCKER_IMAGE:$APP_VERSION
