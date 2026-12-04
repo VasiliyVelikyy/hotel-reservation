@@ -74,7 +74,7 @@ jobs:
 
       - name: Extract version from JAR
         run: |
-          JAR_FILE=$(ls build/libs/hotel-reservation-*.jar | grep -v sources | head -n 1)
+          JAR_FILE=$(ls build/libs/hotel-reservation-*.jar 2>/dev/null | grep -vE '(-plain|-sources|-javadoc)\.jar$' | head -n 1)
           VERSION=$(basename "$JAR_FILE" .jar | sed 's/^hotel-reservation-//')
           echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
           echo "Detected version: $VERSION"
@@ -82,6 +82,12 @@ jobs:
       - name: Build Docker image
         run: |
           docker build -t hotel-reservation:${{ env.APP_VERSION }} .
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Run Docker Scout CVE scan
         uses: docker/scout-action@v1
